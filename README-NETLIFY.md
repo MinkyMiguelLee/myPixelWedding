@@ -24,6 +24,14 @@ pixel-wedding/
 1. GitHub 연동: 이 폴더를 저장소에 push → Netlify "Import from Git" (Build command 비움, Publish directory `.`). 빌드 시 package.json 의 의존성이 자동 설치됩니다.
 2. Netlify CLI: `npm i` → `npx netlify-cli deploy --prod` (처음엔 `netlify link`로 기존 사이트 연결)
 
+## 배포 체크리스트 (관리자 삭제 / 502 방지)
+1. 수정한 파일을 **반드시 커밋 후 push** (`git add -A && git commit -m "fix guestbook" && git push`). 커밋되지 않은 수정은 Netlify 에 배포되지 않는다.
+2. Netlify → Site configuration → Environment variables 에 `GUESTBOOK_ADMIN_PASSWORD` 추가 (Functions 범위 포함).
+3. **환경변수는 추가/변경 후 새로 배포(Deploys → Trigger deploy → Deploy site)해야 함수에 반영된다.**
+4. 확인: `/api/guestbook` 이 `{"guests":[...]}` 를 반환하는지, 방명록 저장 시 502 가 없는지.
+- 삭제 API 응답: 성공 200 / 권한 없음 403 / 이미 없는 글 404. 함수 내부 예외는 502 대신 `500 {"error":"server"}` 로 응답하고 Netlify 함수 로그에 원인이 남는다.
+- BGM 볼륨: 우측 상단 VOL 슬라이더(0~100). 값은 기기에 저장된다. (iOS Safari 는 시스템이 YouTube 음량 조절을 막아 슬라이더가 동작하지 않을 수 있다 — 기기 음량 버튼 사용)
+
 ## 확인
 - `https://사이트주소/api/guestbook` 접속 → `{"guests":[]}` 가 보이면 정상
 - 사이트 대시보드 → Blobs 에서 `wedding` 스토어의 `guestbook.json` 확인 가능

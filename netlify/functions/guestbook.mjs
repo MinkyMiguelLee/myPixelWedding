@@ -28,21 +28,32 @@ const entryId = req => {
   const i = parts.lastIndexOf('guestbook');
   return i >= 0 ? parts[i + 1] : undefined;
 };
-// @netlify/blobs 8.x 의 setJSON 은 성공해도 undefined 를 반환한다.
-// r.modified 를 그대로 읽으면 저장 직후 함수가 죽고, 화면에는 실패로 보이지만 새로고침하면 글이 있다.
+// setJSON 의 반환값은 버전마다 다르다 (8.x: undefined, 10.x: {modified, etag}).
+//  - undefined          → 성공으로 간주
+//  - {modified:false}   → etag 충돌(동시 쓰기) → 다시 읽고 재시도
+//  - 예외               → 네트워크 일시 오류일 수 있으니 재시도 (fn 은 여러 번 호출돼도 안전해야 한다)
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function mutate(store, fn) {
+  let lastErr;
   for (let i = 0; i < 5; i++) {
     const cur = await store.getWithMetadata(KEY, {type: 'json'});
     const db = cur?.data && Array.isArray(cur.data.guests) ? cur.data : {guests: []};
     const out = fn(db);
-    if (out?.err) return out;
+    if (out?.err || out?.done) return out;
     const opts = cur?.etag ? {onlyIfMatch: cur.etag} : {onlyIfNew: true};
-    const r = await store.setJSON(KEY, db, opts);
-    if (!r || r.modified) return out;
+    try {
+      const r = await store.setJSON(KEY, db, opts);
+      if (r == null || r.modified !== false) return out;
+    } catch (e) {
+      lastErr = e;
+      console.error('guestbook write failed (try ' + (i + 1) + ')', e);
+    }
+    await sleep(60 * (i + 1) + Math.random() * 80);
   }
+  if (lastErr) throw lastErr;
   return {err: 'busy', status: 503};
 }
-export default async (req) => {
+async function handle(req) {
   const store = getStore({name: 'wedding', consistency: 'strong'});
   const id = entryId(req);
   if (req.method === 'GET') {
@@ -52,7 +63,9 @@ export default async (req) => {
   if (req.method === 'POST' && id === 'auth') {
     if (!masterSecret()) return json({error: 'not_configured'}, 503);
     let b; try {b = await req.json()} catch {return json({error: 'bad json'}, 400)}
-    return masterOk(b.password) ? json({ok: true}) : json({error: 'forbidden'}, 403);
+    if (masterOk(b.password)) return json({ok: true});
+    await sleep(700);
+    return json({error: 'forbidden'}, 403);
   }
   if (req.method === 'POST') {
     let b; try {b = await req.json()} catch {return json({error: 'bad json'}, 400)}
@@ -61,8 +74,9 @@ export default async (req) => {
     const c = {}; for (const k in OK) c[k] = OK[k].includes(b.character?.[k]) ? b.character[k] : OK[k][0];
     const token = randomBytes(16).toString('hex'); let g;
     const r = await mutate(store, db => {
+      if (g && db.guests.some(x => x.id === g.id)) return {done: true};   // 앞선 시도가 실제로는 저장된 경우
       if (db.guests.length >= MAX) return {err: 'full', status: 429};
-      g = {id: randomUUID(), name, message, character: c, position: spot(db.guests), createdAt: new Date().toISOString(), tokenHash: sha(token)};
+      g = g || {id: randomUUID(), name, message, character: c, position: spot(db.guests), createdAt: new Date().toISOString(), tokenHash: sha(token)};
       db.guests.push(g);
       return {};
     });
@@ -72,14 +86,25 @@ export default async (req) => {
     if (!id) return json({error: 'missing'}, 400);
     const raw = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     const asMaster = raw.startsWith('master:') && masterHashOk(raw.slice(7));
+    if (raw.startsWith('master:') && !asMaster) {await sleep(700); return json({error: 'forbidden'}, 403)}
     const r = await mutate(store, db => {
       const g = db.guests.find(x => x.id === id);
-      if (!g || (!asMaster && g.tokenHash !== sha(raw))) return {err: 'forbidden', status: 403};
+      if (!g) return {err: 'notfound', status: 404};
+      if (!asMaster && g.tokenHash !== sha(raw)) return {err: 'forbidden', status: 403};
       db.guests = db.guests.filter(x => x !== g);
       return {};
     });
     return r.err ? json({error: r.err}, r.status) : json({ok: true});
   }
   return json({error: 'method'}, 405);
+}
+// 어떤 예외가 나도 Netlify 의 502 대신 JSON 에러로 응답한다.
+export default async (req) => {
+  try {
+    return await handle(req);
+  } catch (e) {
+    console.error('guestbook error', e);
+    return json({error: 'server', detail: String(e?.message || e)}, 500);
+  }
 };
 export const config = {path: ['/api/guestbook', '/api/guestbook/:id']};

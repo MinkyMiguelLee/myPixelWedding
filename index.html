@@ -194,9 +194,15 @@ h2{font-size:21px;margin-bottom:24px;color:var(--g-d);font-weight:700;text-shado
 .lb .n{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:#fff;font-family:'Press Start 2P',var(--font);font-size:11px}
 .toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:var(--ink);color:var(--y);border:3px solid var(--y);padding:8px 16px;font-size:13px;z-index:200;display:none}
 .toast.show{display:block}
-.bgm{position:fixed;top:12px;right:max(12px,calc(50% - 240px + 12px));z-index:70;background:var(--y);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:inherit;font-size:12px;padding:5px 10px;cursor:pointer}
+.bgm-dock{position:fixed;top:12px;right:max(12px,calc(50% - 240px + 12px));z-index:70;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.bgm{background:var(--y);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:inherit;font-size:12px;padding:5px 10px;cursor:pointer}
 .bgm:active{transform:translate(3px,3px);box-shadow:none}
 .bgm.on .ic{display:inline-block;animation:hop 0.5s steps(2) infinite}
+.bgm-vol{display:flex;align-items:center;gap:6px;background:var(--y);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:3px 8px;font-size:10px;font-weight:700}
+.bgm-vol input{width:84px;height:16px;accent-color:var(--g-d);cursor:pointer}
+.hall-msg{position:relative}
+.master-heart{position:absolute;top:4px;right:6px;border:0;background:transparent;color:rgba(43,42,26,.22);font:inherit;font-size:13px;line-height:1;padding:4px;cursor:pointer}
+.master-heart.on{color:var(--g-d);font-weight:700}
 #yt{position:fixed;width:1px;height:1px;left:-10px;top:-10px;opacity:0;pointer-events:none}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:50}
 
@@ -269,7 +275,7 @@ h2{font-size:21px;margin-bottom:24px;color:var(--g-d);font-weight:700;text-shado
 <body>
 <canvas id="fx"></canvas>
 <div id="yt"></div>
-<button class="bgm" id="bgm" aria-label="배경음악"><span class="ic">♪</span> <span id="bgmt">BGM OFF</span></button>
+<div class="bgm-dock"><button class="bgm" id="bgm" aria-label="배경음악"><span class="ic">♪</span> <span id="bgmt">BGM OFF</span></button><label class="bgm-vol">VOL <input id="bgmVol" type="range" min="0" max="100" value="60" aria-label="배경음악 볼륨"></label></div>
 <div class="wrap">
 
 <!-- TITLE SCREEN -->
@@ -395,7 +401,7 @@ h2{font-size:21px;margin-bottom:24px;color:var(--g-d);font-weight:700;text-shado
   <h2 class="rv d1">결혼식장에 온 친구들</h2>
   <p class="guest-intro rv d1">좌우로 밀어 둘러보고, 캐릭터를 탭하면 메시지가 보여요</p>
   <div class="world-wrap rv d2"><div class="world" id="weddingGround" data-s="1.3" data-gnd=".38" aria-label="방명록 캐릭터가 모이는 결혼식장"><canvas class="bg" id="worldBg" width="352" height="160"></canvas><div class="ground-sign">♥ MIGUEL &amp; MIEL ♥</div><canvas class="cpl arch" width="30" height="42" aria-hidden="true"></canvas></div></div>
-  <div class="box hall-msg rv d3" id="hallMsg"><div id="hallName"></div><p id="hallText"></p>
+  <div class="box hall-msg rv d3" id="hallMsg"><button type="button" class="master-heart" id="masterBtn" aria-label="관리">♥</button><div id="hallName"></div><p id="hallText"></p>
     <div class="hall-ctl"><button class="btn" id="hallPrev" aria-label="이전 하객">◀</button><button class="btn" id="hallDel" hidden>내 글 삭제</button><button class="btn" id="hallNext" aria-label="다음 하객">▶</button></div></div>
   <p class="guest-count" id="guestCount"></p>
   <button class="btn g" id="goWrite" style="width:100%;max-width:440px;margin:6px auto 0">✎ 방명록 더 남기기</button>
@@ -621,27 +627,35 @@ function refreshPreview(){drawPixelCharacter(preview,guestOpts())}
 let selId=null;
 function paintGuests(){gStage.clear();guests.forEach(g=>{const a=gStage.add(g.character,{home:g.position,r:.4,click:()=>selectGuest(g)});a.gid=g.id});
  document.getElementById('guestCount').textContent=`함께한 친구 ${guests.length}명`;const g=guests.find(x=>x.id===selId);g?selectGuest(g):showHint()}
+let masterKey='';
+const shaHex=async s=>{const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('')};
+function syncDel(g){const b=document.getElementById('hallDel'),own=!!(g&&getTokens()[g.id]);b.hidden=!(own||masterKey);b.textContent=masterKey?'삭제':'내 글 삭제'}
 function showHint(){selId=null;document.getElementById('hallName').textContent='♥ MIGUEL & MIEL';document.getElementById('hallText').textContent=guests.length?'캐릭터를 탭하면 축하 메시지가 보여요.':'아직 하객이 없어요. 첫 번째 하객이 되어 주세요!';document.getElementById('hallDel').hidden=true}
 function selectGuest(g){selId=g.id;const wr=document.querySelector('.world-wrap');if(wr.clientWidth&&g.position)wr.scrollTo({left:g.position.x*wr.firstElementChild.clientWidth/100-wr.clientWidth/2,behavior:'smooth'});gStage.a.forEach(w=>{const on=w.gid===g.id;w.cv.classList.toggle('sel',on);w.wv=on;if(on){w.wait=1e9;w.tx=w.x;w.ty=w.y}else if(w.wait>1e8)w.wait=rnd(.5,2)});
- document.getElementById('hallName').textContent='♥ '+g.name;document.getElementById('hallText').textContent=g.message;document.getElementById('hallDel').hidden=!getTokens()[g.id]}
+ document.getElementById('hallName').textContent='♥ '+g.name;document.getElementById('hallText').textContent=g.message;syncDel(g)}
 const stepGuest=d=>{if(!guests.length)return;const i=guests.findIndex(x=>x.id===selId);selectGuest(guests[(i<0?(d>0?0:guests.length-1):(i+d+guests.length)%guests.length)])};
 document.getElementById('hallPrev').onclick=()=>stepGuest(-1);document.getElementById('hallNext').onclick=()=>stepGuest(1);
 document.getElementById('goWrite').onclick=()=>activate(pi-1);document.getElementById('goHall').onclick=()=>activate(pi+1);
-document.getElementById('hallDel').onclick=async()=>{const g=guests.find(x=>x.id===selId),token=g&&getTokens()[g.id];if(!token||!confirm('이 방명록을 삭제할까요?'))return;
- if(guestApiReady){try{const res=await fetch(`${guestApi}/${encodeURIComponent(g.id)}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});if(!res.ok){toast('삭제하지 못했어요. 다시 시도해주세요');return}}catch(e){toast('서버 연결을 확인해주세요');return}}
+document.getElementById('hallDel').onclick=async()=>{const g=guests.find(x=>x.id===selId),token=g&&getTokens()[g.id];if(!(token||masterKey)||!confirm('이 방명록을 삭제할까요?'))return;
+ if(guestApiReady){try{const auth=masterKey?`master:${masterKey}`:token;const res=await fetch(`${guestApi}/${encodeURIComponent(g.id)}`,{method:'DELETE',headers:{Authorization:`Bearer ${auth}`}});if(!res.ok){if(res.status===403&&masterKey)masterKey='';document.getElementById('masterBtn').classList.remove('on');toast('삭제하지 못했어요. 다시 시도해주세요');return}}catch(e){toast('서버 연결을 확인해주세요');return}}
  guests=guests.filter(x=>x.id!==g.id);saveLocal();const t=getTokens();delete t[g.id];localStorage.setItem(guestTokenKey,JSON.stringify(t));selId=null;paintGuests();toast('방명록을 삭제했어요')};
+document.getElementById('masterBtn').onclick=async()=>{if(masterKey){masterKey='';document.getElementById('masterBtn').classList.remove('on');if(selId)syncDel(guests.find(x=>x.id===selId));toast('관리 모드를 껐어요');return}const pw=prompt('관리 비밀번호');if(!pw)return;try{const res=await fetch(`${guestApi}/auth`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});if(res.status===503){toast('서버에 관리 비밀번호가 아직 없어요');return}if(!res.ok){toast('비밀번호가 맞지 않아요');return}masterKey=await shaHex(pw);document.getElementById('masterBtn').classList.add('on');if(selId)syncDel(guests.find(x=>x.id===selId));toast('삭제 권한이 열렸어요')}catch(e){toast('서버 연결을 확인해주세요')}};
 function randomPosition(){const used=guests.map(g=>g.position);for(let i=0;i<80;i++){const p={x:5+Math.random()*90,y:47+Math.random()*45};if(used.every(q=>Math.hypot((q.x-p.x)*2.2,q.y-p.y)>8))return p}return{x:10+Math.random()*80,y:50+Math.random()*42}}
-async function loadGuests(){try{const res=await fetch(guestApi,{headers:{Accept:'application/json'}});if(res.ok){const data=await res.json();if(Array.isArray(data.guests)){guestApiReady=true;guests=data.guests;saveLocal();paintGuests();return}}}catch(e){}try{guests=JSON.parse(localStorage.getItem(guestStoreKey)||'[]')}catch(e){guests=[]}paintGuests()}
+async function recoverGuest(payload){try{const res=await fetch(guestApi,{headers:{Accept:'application/json'},cache:'no-store'});if(!res.ok)return null;const data=await res.json();if(!Array.isArray(data.guests))return null;const known=new Set(guests.map(g=>g.id)),now=Date.now();return [...data.guests].reverse().find(g=>!known.has(g.id)&&g.name===payload.name&&g.message===payload.message&&Math.abs(now-Date.parse(g.createdAt))<120000)||null}catch(e){return null}}
+async function loadGuests(){try{const res=await fetch(guestApi,{headers:{Accept:'application/json'},cache:'no-store'});if(res.ok){const data=await res.json();if(Array.isArray(data.guests)){guestApiReady=true;guests=data.guests;saveLocal();paintGuests();return}}}catch(e){}try{guests=JSON.parse(localStorage.getItem(guestStoreKey)||'[]')}catch(e){guests=[]}paintGuests()}
 document.getElementById('guestPopClose').onclick=()=>document.getElementById('guestPop').classList.remove('show');
-document.getElementById('guestSubmit').onclick=async()=>{const name=document.getElementById('guestName').value.trim(),message=document.getElementById('guestMessage').value.trim();if(!name||!message){toast('이름과 메시지를 입력해주세요');return}const payload={name,message,position:randomPosition(),character:guestOpts()};let saved=null;if(guestApiReady){try{const res=await fetch(guestApi,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(res.ok)saved=await res.json();else{toast('서버에 등록하지 못했어요');return}}catch(e){toast('서버 연결을 확인해주세요');return}}if(!saved){saved={...payload,id:'local_'+Date.now(),createdAt:new Date().toISOString(),deleteToken:'local_owner_'+Math.random().toString(36).slice(2)};guests.push(saved);const localTokens=getTokens();localTokens[saved.id]=saved.deleteToken;localStorage.setItem(guestTokenKey,JSON.stringify(localTokens));saveLocal()}else{guests.push(saved);const tokens=getTokens();if(saved.deleteToken){tokens[saved.id]=saved.deleteToken;localStorage.setItem(guestTokenKey,JSON.stringify(tokens))}saveLocal()}paintGuests();document.getElementById('guestName').value='';document.getElementById('guestMessage').value='';toast('축하 메시지를 남겼어요!');activate(pages.indexOf(document.getElementById('guestHall')));selectGuest(guests[guests.length-1])};
+document.getElementById('guestSubmit').onclick=async()=>{const name=document.getElementById('guestName').value.trim(),message=document.getElementById('guestMessage').value.trim();if(!name||!message){toast('이름과 메시지를 입력해주세요');return}const payload={name,message,position:randomPosition(),character:guestOpts()};let saved=null;if(guestApiReady){try{const res=await fetch(guestApi,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(res.ok)saved=await res.json();else saved=await recoverGuest(payload);if(!saved){toast('서버에 등록하지 못했어요');return}}catch(e){saved=await recoverGuest(payload);if(!saved){toast('서버 연결을 확인해주세요');return}}}if(!saved){saved={...payload,id:'local_'+Date.now(),createdAt:new Date().toISOString(),deleteToken:'local_owner_'+Math.random().toString(36).slice(2)};guests.push(saved);const localTokens=getTokens();localTokens[saved.id]=saved.deleteToken;localStorage.setItem(guestTokenKey,JSON.stringify(localTokens));saveLocal()}else{guests.push(saved);const tokens=getTokens();if(saved.deleteToken){tokens[saved.id]=saved.deleteToken;localStorage.setItem(guestTokenKey,JSON.stringify(tokens))}saveLocal()}paintGuests();document.getElementById('guestName').value='';document.getElementById('guestMessage').value='';toast('축하 메시지를 남겼어요!');activate(pages.indexOf(document.getElementById('guestHall')));selectGuest(guests[guests.length-1])};
 loadGuests();
 
 // BGM
-(()=>{let pl=null,ready=false,want=false,on=false,userOff=false;const b=document.getElementById('bgm'),t=document.getElementById('bgmt');
+(()=>{let pl=null,ready=false,want=false,on=false,userOff=false;const b=document.getElementById('bgm'),t=document.getElementById('bgmt'),vol=document.getElementById('bgmVol'),volKey='pixel-wedding-bgm-volume';
+ let volume=60;try{const saved=localStorage.getItem(volKey);if(saved!=null){const n=Number(saved);if(n>=0&&n<=100)volume=n}}catch(e){}vol.value=String(volume);
+ const applyVol=()=>{if(ready)pl.setVolume(volume)};
+ vol.oninput=()=>{volume=Number(vol.value)||0;try{localStorage.setItem(volKey,String(volume))}catch(e){}applyVol()};
  const ui=()=>{b.classList.toggle('on',on);t.textContent=on?'BGM ON':'BGM OFF'};
  const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
  window.onYouTubeIframeAPIReady=()=>{pl=new YT.Player('yt',{videoId:'L4KAQVcDbvo',playerVars:{playsinline:1,controls:0,rel:0,loop:1,playlist:'L4KAQVcDbvo'},
-  events:{onReady:()=>{ready=true;pl.setVolume(60);if(want)pl.playVideo()},
+  events:{onReady:()=>{ready=true;applyVol();if(want)pl.playVideo()},
    onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){on=true;ui()}else if(e.data===YT.PlayerState.PAUSED){on=false;ui()}else if(e.data===YT.PlayerState.ENDED){pl.playVideo()}}}})};
  const play=()=>{want=true;if(ready)pl.playVideo()};
  b.onclick=e=>{e.stopPropagation();if(on){want=false;pl&&pl.pauseVideo();on=false;ui();userOff=true}else{userOff=false;play()}};

@@ -16,6 +16,7 @@ pixel-wedding/
 - GET: 전체 하객 목록 (삭제 토큰 해시는 제외)
 - POST: 이름/메시지/캐릭터 검증 후 저장, 서버가 위치(position)를 배정, 본인용 deleteToken 1회 반환
 - DELETE /api/guestbook/:id: `Authorization: Bearer <deleteToken>` 일치 시에만 삭제 (토큰은 작성 기기 localStorage 에 저장)
+- 관리자 삭제: 방명록 구경 화면 메시지 상자 오른쪽 위 희미한 ♥ → 비밀번호. Netlify 환경변수 `GUESTBOOK_ADMIN_PASSWORD` 와 같아야 한다. 확인은 `POST /api/guestbook/auth` 이고, 삭제는 `Authorization: Bearer master:<비밀번호의 SHA-256 hex>` 이다. 비밀번호는 저장소에 넣지 않는다.
 - 동시 작성 충돌은 etag 낙관적 락(최대 5회 재시도)으로 처리, 최대 300명
 
 ## 배포 방법 (중요)

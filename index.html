@@ -41,7 +41,7 @@ img{display:block;max-width:100%;image-rendering:auto}
 .side.l{left:max(4px,calc(50% - 240px + 6px))}
 .side.r{right:max(4px,calc(50% - 240px + 6px));background:var(--g);color:#fff}
 .side:disabled{opacity:0;pointer-events:none}
-.pgtop{position:fixed;top:12px;left:max(12px,calc(50% - 240px + 12px));z-index:70;font-family:'Press Start 2P',var(--font);font-size:10px;background:var(--cream);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:8px 10px 6px}
+.pgtop{position:fixed;top:12px;left:max(12px,calc(50% - 240px + 12px));z-index:70;display:flex;align-items:center;height:24px;font-family:'Press Start 2P',var(--font);font-size:8px;background:var(--cream);border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);padding:2px 7px 0}
 .side.pulse{animation:hop .8s steps(2) infinite}
 .stage{display:inline-block;align-self:center;font-family:'Press Start 2P',var(--font);font-size:10px;background:var(--g);color:#fff;padding:8px 10px 7px;margin-bottom:14px;box-shadow:3px 3px 0 var(--ink);border:3px solid var(--ink)}
 h2{font-size:21px;margin-bottom:24px;color:var(--g-d);font-weight:700;text-shadow:2px 2px 0 var(--cream)}
@@ -194,12 +194,20 @@ h2{font-size:21px;margin-bottom:24px;color:var(--g-d);font-weight:700;text-shado
 .lb .n{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:#fff;font-family:'Press Start 2P',var(--font);font-size:11px}
 .toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:var(--ink);color:var(--y);border:3px solid var(--y);padding:8px 16px;font-size:13px;z-index:200;display:none}
 .toast.show{display:block}
-.bgm-dock{position:fixed;top:12px;right:max(12px,calc(50% - 240px + 12px));z-index:70;display:flex;flex-direction:column;align-items:stretch;gap:6px}
-.bgm{background:var(--y);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:inherit;font-size:12px;padding:5px 10px;cursor:pointer}
-.bgm:active{transform:translate(3px,3px);box-shadow:none}
+.bgm-dock{position:fixed;top:12px;right:max(12px,calc(50% - 240px + 12px));z-index:70;display:flex;flex-direction:column;align-items:flex-end}
+.bgm{display:flex;align-items:center;justify-content:center;width:30px;height:24px;background:var(--y);border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);font:inherit;font-size:12px;line-height:1;padding:0;cursor:pointer;color:var(--ink)}
+.bgm:active{transform:translate(2px,2px);box-shadow:none}
 .bgm.on .ic{display:inline-block;animation:hop 0.5s steps(2) infinite}
-.bgm-vol{display:flex;align-items:center;gap:6px;background:var(--y);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:3px 8px;font-size:10px;font-weight:700}
-.bgm-vol input{width:84px;height:16px;accent-color:var(--g-d);cursor:pointer}
+.bgm:not(.on){opacity:.75}
+.bgm-pop{position:absolute;top:calc(100% + 8px);right:0;width:168px;background:var(--cream);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:10px;display:flex;flex-direction:column;gap:10px;font-size:11px;font-weight:700}
+.bgm-pop[hidden]{display:none}
+.bgm-pop::before{content:"";position:absolute;top:-9px;right:10px;width:10px;height:10px;background:var(--cream);border-left:3px solid var(--ink);border-top:3px solid var(--ink);transform:rotate(45deg)}
+.bgm-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bgm-tg{font:inherit;font-size:11px;font-weight:700;min-width:54px;padding:4px 8px;background:#e8e2c8;color:var(--ink);border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);cursor:pointer}
+.bgm-tg:active{transform:translate(2px,2px);box-shadow:none}
+.bgm-tg.on{background:var(--g);color:#fff}
+.bgm-pop input[type=range]{flex:1;min-width:0;height:16px;accent-color:var(--g-d);cursor:pointer}
+.bgm-val{min-width:32px;text-align:right}
 .hall-msg{position:relative}
 .master-heart{position:absolute;top:4px;right:6px;border:0;background:transparent;color:rgba(43,42,26,.22);font:inherit;font-size:13px;line-height:1;padding:4px;cursor:pointer}
 .master-heart.on{color:var(--g-d);font-weight:700}
@@ -275,7 +283,11 @@ h2{font-size:21px;margin-bottom:24px;color:var(--g-d);font-weight:700;text-shado
 <body>
 <canvas id="fx"></canvas>
 <div id="yt"></div>
-<div class="bgm-dock"><button class="bgm" id="bgm" aria-label="배경음악"><span class="ic">♪</span> <span id="bgmt">BGM OFF</span></button><label class="bgm-vol">VOL <input id="bgmVol" type="range" min="0" max="100" value="60" aria-label="배경음악 볼륨"></label></div>
+<div class="bgm-dock"><button class="bgm" id="bgm" aria-label="배경음악 설정" aria-haspopup="true" aria-expanded="false"><span class="ic">♪</span></button>
+  <div class="bgm-pop" id="bgmPop" hidden role="dialog" aria-label="배경음악 설정">
+    <div class="bgm-row"><span>BGM</span><button type="button" class="bgm-tg" id="bgmToggle" aria-label="배경음악 켜기/끄기"><span id="bgmt">OFF</span></button></div>
+    <div class="bgm-row"><span>VOL</span><input id="bgmVol" type="range" min="0" max="100" value="60" aria-label="배경음악 볼륨"><span class="bgm-val" id="bgmVal">60%</span></div>
+  </div></div>
 <div class="wrap">
 
 <!-- TITLE SCREEN -->
@@ -649,17 +661,21 @@ document.getElementById('guestSubmit').onclick=async()=>{const name=document.get
 loadGuests();
 
 // BGM
-(()=>{let pl=null,ready=false,want=false,on=false,userOff=false;const b=document.getElementById('bgm'),t=document.getElementById('bgmt'),vol=document.getElementById('bgmVol'),volKey='pixel-wedding-bgm-volume';
- let volume=60;try{const saved=localStorage.getItem(volKey);if(saved!=null){const n=Number(saved);if(n>=0&&n<=100)volume=n}}catch(e){}vol.value=String(volume);
+(()=>{let pl=null,ready=false,want=false,on=false,userOff=false;const b=document.getElementById('bgm'),t=document.getElementById('bgmt'),tg=document.getElementById('bgmToggle'),pop=document.getElementById('bgmPop'),vv=document.getElementById('bgmVal'),vol=document.getElementById('bgmVol'),volKey='pixel-wedding-bgm-volume';
+ let volume=60;try{const saved=localStorage.getItem(volKey);if(saved!=null){const n=Number(saved);if(n>=0&&n<=100)volume=n}}catch(e){}vol.value=String(volume);vv.textContent=volume+'%';
  const applyVol=()=>{if(ready)pl.setVolume(volume)};
- vol.oninput=()=>{volume=Number(vol.value)||0;try{localStorage.setItem(volKey,String(volume))}catch(e){}applyVol()};
- const ui=()=>{b.classList.toggle('on',on);t.textContent=on?'BGM ON':'BGM OFF'};
+ vol.oninput=()=>{volume=Number(vol.value)||0;vv.textContent=volume+'%';try{localStorage.setItem(volKey,String(volume))}catch(e){}applyVol()};
+ const ui=()=>{b.classList.toggle('on',on);tg.classList.toggle('on',on);t.textContent=on?'ON':'OFF'};
+ const setPop=o=>{pop.hidden=!o;b.setAttribute('aria-expanded',String(o))};
  const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
  window.onYouTubeIframeAPIReady=()=>{pl=new YT.Player('yt',{videoId:'L4KAQVcDbvo',playerVars:{playsinline:1,controls:0,rel:0,loop:1,playlist:'L4KAQVcDbvo'},
   events:{onReady:()=>{ready=true;applyVol();if(want)pl.playVideo()},
    onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){on=true;ui()}else if(e.data===YT.PlayerState.PAUSED){on=false;ui()}else if(e.data===YT.PlayerState.ENDED){pl.playVideo()}}}})};
  const play=()=>{want=true;if(ready)pl.playVideo()};
- b.onclick=e=>{e.stopPropagation();if(on){want=false;pl&&pl.pauseVideo();on=false;ui();userOff=true}else{userOff=false;play()}};
+ b.onclick=e=>{e.stopPropagation();setPop(pop.hidden)};
+ tg.onclick=e=>{e.stopPropagation();if(on){want=false;pl&&pl.pauseVideo();on=false;ui();userOff=true}else{userOff=false;play()}};
+ document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!e.target.closest('.bgm-dock'))setPop(false)});
+ addEventListener('keydown',e=>{if(e.key==='Escape')setPop(false)});
  const first=()=>{if(!userOff&&!want)play();['pointerdown','touchend','keydown'].forEach(ev=>removeEventListener(ev,first))};
  ['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,first,{passive:true}));
 })();

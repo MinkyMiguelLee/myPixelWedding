@@ -680,6 +680,9 @@ loadGuests();
  ['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,first,{passive:true}));
 })();
 
+  // Netlify 배지 제거 (CSS 보조)
+(()=>{const kill=()=>document.querySelectorAll('#nl-badge-frame,iframe[title="Powered by Netlify"]').forEach(e=>e.remove());
+ kill();new MutationObserver(kill).observe(document.documentElement,{childList:true,subtree:true})})();
 activate(0);
 
 // falling pixels
